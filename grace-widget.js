@@ -66,7 +66,8 @@ w.refreshAfterDate = tomorrow;
 
 function text(parent, str, size, color, bold) {
   const t = parent.addText(str);
-  t.font = bold ? Font.boldSystemFont(size) : Font.systemFont(size);
+  // 全部等宽:粗体用 semibold 等宽,常规用 regular 等宽
+  t.font = bold ? Font.semiboldMonospacedSystemFont(size) : Font.regularMonospacedSystemFont(size);
   t.textColor = color;
   return t;
 }
