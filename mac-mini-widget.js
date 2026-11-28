@@ -76,12 +76,12 @@ function ratio(a,b) { return Math.max(0,Math.min(1,a/b)); }
 function gb(n) { return (n/GB).toFixed(1); }
 function pct(n) { return validNumber(n) ? Math.round(n)+"%" : "—"; }
 function timeLabel(t) { const f=new DateFormatter(); f.dateFormat="HH:mm";return f.string(new Date(t*1000)); }
-function uptime(s) {return Math.floor(s/86400)+"d "+String(Math.floor(s/3600)%24).padStart(2,"0")+"h";}
+function uptime(s) {return Math.floor(s/86400)+"天"+String(Math.floor(s/3600)%24).padStart(2,"0")+"时";}
 function renderPanel(d,offline,family) {
   const small=family==="small", large=family==="large";
   const W=small?170:364,H=large?382:170;
-  const c=new DrawContext();c.size=new Size(W,H);c.opaque=true;c.respectScreenScale=true;
-  const C={bg:"080d14",panel:"101a25",line:"21313e",dim:"8093a5",text:"edf6ff",cyan:"64ebd5",blue:"80b9ff",warn:"ffb86b",red:"ff7c92"};
+  const c=new DrawContext();c.size=new Size(W,H);c.opaque=false;c.respectScreenScale=true;
+  const C={bg:"080d14",panel:"101a25",line:"c0d0df",dim:"e3edf7",text:"ffffff",cyan:"64ebd5",blue:"80b9ff",warn:"ffb86b",red:"ff7c92"};
   function fill(hex,x,y,w,h,a=1){c.setFillColor(new Color(hex,a));c.fillRect(new Rect(x,y,w,h));}
   function label(s,x,y,w,size=10,hex=C.dim,align="left",mono=false,bold=false){
     c.setFont(mono?(bold?Font.boldMonospacedSystemFont(size):Font.regularMonospacedSystemFont(size)):(bold?Font.semiboldSystemFont(size):Font.systemFont(size)));
@@ -89,7 +89,7 @@ function renderPanel(d,offline,family) {
     if(align==="right")c.setTextAlignedRight();else if(align==="center")c.setTextAlignedCenter();else c.setTextAlignedLeft();
     c.drawTextInRect(String(s),new Rect(x,y,w,size*1.5+2));
   }
-  function line(x,y,x2,y2,color=C.line,width=.5,a=1){const p=new Path();p.move(new Point(x,y));p.addLine(new Point(x2,y2));c.addPath(p);c.setLineWidth(width);c.setStrokeColor(new Color(color,a));c.strokePath();}
+  function line(x,y,x2,y2,color=C.line,width=.5,a=.32){const p=new Path();p.move(new Point(x,y));p.addLine(new Point(x2,y2));c.addPath(p);c.setLineWidth(width);c.setStrokeColor(new Color(color,a));c.strokePath();}
   function dot(x,y,r,hex,a=1){c.setFillColor(new Color(hex,a));c.fillEllipse(new Rect(x-r,y-r,r*2,r*2));}
   function arc(cx,cy,r,start,end,hex,width,a=1){
     if(end<=start)return;
@@ -97,27 +97,23 @@ function renderPanel(d,offline,family) {
     for(let i=0;i<=steps;i++){let t=(start+(end-start)*i/steps)*Math.PI/180;let q=new Point(cx+Math.cos(t)*r,cy+Math.sin(t)*r);if(i===0)p.move(q);else p.addLine(q);}
     c.addPath(p);c.setStrokeColor(new Color(hex,a));c.setLineWidth(width);c.strokePath();
   }
-  function segments(x,y,width,r,hex){let count=30,gap=2,sw=(width-(count-1)*gap)/count;for(let i=0;i<count;i++)fill(i/count<r?hex:C.line,x+i*(sw+gap),y,sw,4,i/count<r?1:.65);}
+  function segments(x,y,width,r,hex){let count=30,gap=2,sw=(width-(count-1)*gap)/count;for(let i=0;i<count;i++)fill(i/count<r?hex:C.line,x+i*(sw+gap),y,sw,4,i/count<r?1:.25);}
   function meter(cx,cy,r,value){
     let v=validNumber(value)?value/100:0;
-    for(let i=0;i<=30;i++){let t=(135+i*9)*Math.PI/180;let major=i%5===0;line(cx+Math.cos(t)*(r+5),cy+Math.sin(t)*(r+5),cx+Math.cos(t)*(r+(major?9:7)),cy+Math.sin(t)*(r+(major?9:7)),i/30<=v?C.cyan:C.line,major?1:.6);}
-    arc(cx,cy,r,135,405,C.line,4);
+    for(let i=0;i<=30;i++){let t=(135+i*9)*Math.PI/180;let major=i%5===0;line(cx+Math.cos(t)*(r+5),cy+Math.sin(t)*(r+5),cx+Math.cos(t)*(r+(major?9:7)),cy+Math.sin(t)*(r+(major?9:7)),i/30<=v?C.cyan:C.line,major?1:.6,i/30<=v?1:.4);}
+    arc(cx,cy,r,135,405,C.line,4,.3);
     arc(cx,cy,r,135,135+270*v,C.cyan,11,.07);arc(cx,cy,r,135,135+270*v,C.cyan,7,.12);arc(cx,cy,r,135,135+270*v,C.cyan,3.5);
     if(v>0){let t=(135+270*v)*Math.PI/180;dot(cx+Math.cos(t)*r,cy+Math.sin(t)*r,2.8,C.cyan);}
     label(pct(value),cx-r,cy-19,r*2,small?25:28,C.text,"center",true,true);
-    label("CPU",cx-r,cy+12,r*2,8,C.cyan,"center",true);
+    label("处理器",cx-r,cy+12,r*2,9,C.cyan,"center",true);
   }
-  fill(C.bg,0,0,W,H);
-  // Subtle etched grid, deliberately not a fabricated performance history.
-  for(let x=0;x<W;x+=18)line(x,40,x,H,C.line,.4,.18);
-  for(let y=40;y<H;y+=18)line(0,y,W,y,C.line,.4,.18);
-  for(let i=0;i<35;i++)fill(C.cyan,W-100+i*3,0,3,H,.0007*(i+1));
+  // All metric artwork is a transparent foreground image; Clear mode may remove only the widget background.
   fill(C.cyan,small?13:16,14,3,small?13:17);
   label("Mac mini",small?23:27,small?11:10,120,small?13:18,C.text,"left",false,true);
   let stale=offline||!!(d&&Date.now()/1000-d.sampled_at>=900);
   const status=stale?C.warn:C.cyan;
   dot(W-19,21,6,status,.08);dot(W-19,21,2,status);
-  if(!small)label(stale?"离线 / 旧数据":"SYSTEM ONLINE",W-130,14,98,8,status,"right",true);
+  if(!small)label(stale?"离线 · 旧数据":"已连接",W-130,14,98,8,status,"right",true);
   line(14,39,W-14,39);
   if(!d){
     label("—",16,55,W-32,32,C.cyan,"center",true);
@@ -137,29 +133,29 @@ function renderPanel(d,offline,family) {
     label(stale?"旧数据 "+timeLabel(d.sampled_at):temp+" · "+timeLabel(d.sampled_at),14,155,142,8,stale?C.warn:C.dim,"center",true);
   }else{
     meter(64,91,34,d.cpu_percent);
-    label("UP "+uptime(d.uptime_seconds),14,130,100,8,C.dim,"center",true);
+    label("运行 "+uptime(d.uptime_seconds),14,130,100,8,C.dim,"center",true);
     line(114,52,114,137);
-    label("内存 / MEMORY",130,49,135,9,C.dim,"left",true);
+    label("内存",130,49,135,9,C.dim,"left",true);
     label(pct(mem*100),267,45,81,21,memColor,"right",true,true);
     label(gb(d.memory_used_bytes)+" / "+Math.round(d.memory_total_bytes/GB)+" GB",130,65,150,11,C.text,"left",true);
     segments(130,84,218,mem,memColor);
-    label("硬盘 / SSD",130,97,135,9,C.dim,"left",true);
+    label("硬盘",130,97,135,9,C.dim,"left",true);
     label(pct(disk*100),267,93,81,21,C.cyan,"right",true,true);
     label(Math.round(d.disk_free_bytes/GB)+" GB 可用",130,113,150,11,C.text,"left",true);
     segments(130,132,218,disk,C.cyan);
     line(14,147,W-14,147);
     if(!large){
-      label("TEMP",16,155,30,7,C.dim,"left",true);label(temp,48,149,52,12,C.text,"left",true,true);
-      label("FAN",114,155,26,7,C.dim,"left",true);label(fan+" rpm",141,152,91,10,C.text,"left",true);
-      label((stale?"旧数据 ":"采样 ")+timeLabel(d.sampled_at),254,154,94,8,stale?C.warn:C.dim,"right",true);
+      label("温度",16,154,30,8,C.dim,"left",true);label(temp,48,149,52,12,C.text,"left",true,true);
+      label("风扇",114,154,26,8,C.dim,"left",true);label(fan+" 转/分",141,152,100,10,C.text,"left",true);
+      label((stale?"旧数据 ":"点按刷新 ")+timeLabel(d.sampled_at),254,154,94,8,stale?C.warn:C.dim,"right",true);
     }else{
-      label(d.chip||"APPLE SILICON",16,155,220,9,C.dim,"left",true);
-      label("THERMAL / SENSORS",16,182,230,9,C.dim,"left",true);
-      fill(C.panel,14,202,336,76);
+      label(d.chip||"Apple 芯片",16,155,220,9,C.dim,"left",true);
+      label("温度与散热",16,182,230,9,C.dim,"left",true);
+      fill("ffffff",14,202,336,76,.08);
       fill(C.cyan,14,202,2,76,.6);
       label("温度",29,213,110,10);label(temp,27,232,143,29,validNumber(d.temperature_c)&&d.temperature_c>=90?C.warn:C.text,"left",true,true);
       line(182,216,182,263);
-      label("风扇 · rpm",198,213,132,10);label(fan,196,235,135,25,C.text,"left",true,true);
+      label("风扇 · 转/分",198,213,132,10);label(fan,196,235,135,25,C.text,"left",true,true);
       const thermal={nominal:"正常",fair:"温热",serious:"热压力高",critical:"热压力严重",unknown:"未知"};
       label("热状态",16,293,120,11);label(thermal[d.thermal_state]||"未知",200,292,148,12,C.cyan,"right");
       label("硬盘容量",16,319,120,11);label(gb(d.disk_total_bytes)+" GB",200,318,148,12,C.text,"right",true);
@@ -171,9 +167,14 @@ function renderPanel(d,offline,family) {
   return c.getImage();
 }
 async function main(){
-  const {data,offline}=await fetchSample();const family=config.widgetFamily||"medium";
-  const w=new ListWidget();w.setPadding(0,0,0,0);w.backgroundImage=renderPanel(data,offline,family);w.addSpacer();
-  w.url="scriptable:///run?scriptName="+encodeURIComponent(Script.name())+"&endpoint="+encodeURIComponent(ENDPOINT);
+  const {data,offline}=await fetchSample();const family=config.widgetFamily||(args.queryParameters||{}).family||"medium";
+  const w=new ListWidget();w.setPadding(0,0,0,0);
+  w.backgroundColor=new Color("0d1521");
+  // Foreground content remains visible when iOS replaces the background with glass.
+  const artwork=w.addImage(renderPanel(data,offline,family));
+  artwork.resizable=true;artwork.applyFittingContentMode();
+  artwork.imageSize=new Size(family==="small"?170:364,family==="large"?382:170);
+  w.url="scriptable:///run?scriptName="+encodeURIComponent(Script.name())+"&endpoint="+encodeURIComponent(ENDPOINT)+"&refresh=1&family="+encodeURIComponent(family);
   w.refreshAfterDate=new Date(Date.now()+5*60*1000);
   Script.setWidget(w);
   if(!config.runsInWidget){if(family==="small")await w.presentSmall();else if(family==="large")await w.presentLarge();else await w.presentMedium();}

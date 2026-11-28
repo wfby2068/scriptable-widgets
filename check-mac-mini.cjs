@@ -10,7 +10,7 @@ async function run(family, payload, cached, fails = false) {
   let rendered = false, done = false;
   const node = () => ({
     addStack: node, addSpacer() {}, setPadding() {}, centerAlignContent() {}, bottomAlignContent() {}, layoutHorizontally() {}, layoutVertically() {},
-    addText(s) { strings.push(s); return {}; }, addImage() { return {}; },
+    addText(s) { strings.push(s); return {}; }, addImage() { return {applyFittingContentMode() {}}; },
     async presentSmall() {}, async presentMedium() {}, async presentLarge() {}
   });
   const storage = new Map(cached ? [['cache/mac-mini-monitor-v1.json', JSON.stringify(cached)]] : []);
@@ -27,12 +27,13 @@ async function run(family, payload, cached, fails = false) {
       async loadJSON() { if (fails) throw Error('offline'); assert.equal(this.onRedirect(), null); assert.equal(this.allowInsecureRequest, false); assert.equal(this.headers.Authorization, "Bearer synthetic-test-token-only"); this.response = {statusCode: 200}; return payload; } },
     Script: {name: () => 'Mac mini 监控', setWidget() {rendered=true;}, complete() {done=true;}}
   };
+  assert(!source.includes('w.backgroundImage='), 'Metrics must remain in foreground for Clear mode');
   await vm.runInNewContext('(async()=>{' + source + '})()', sandbox);
-  assert(rendered && done); return strings.join(' ');
+  assert(rendered && done);assert(source.includes('w.addImage(renderPanel'), 'Foreground metrics required');assert(source.includes('c.opaque=false'), 'No opaque metric canvas');assert(source.includes('&refresh=1&family='), 'Tap refresh must preserve preview size'); return strings.join(' ');
 }
 (async () => {
   for (const family of ['small','medium','large']) {
-    const result = await run(family, sample); assert(result.includes(family==='small'?'Mac mini':'SYSTEM ONLINE')); assert(!result.includes('NaN')); assert(result.includes('CPU'));
+    const result = await run(family, sample); assert(result.includes(family==='small'?'Mac mini':'已连接')); assert(!result.includes('NaN')); assert(result.includes('处理器'));
     assert((await run(family,null,sample,true)).includes('旧数据'));
     assert((await run(family,null,null,true)).includes('暂时无法连接'));
     assert((await run(family,{...sample,sampled_at: Date.now()/1000-3600})).includes('暂时无法连接'));
