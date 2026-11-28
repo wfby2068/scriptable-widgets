@@ -1,34 +1,47 @@
-Mac mini 硬件监控 · Scriptable
+Mac mini 硬件监控 · 公网 HTTPS 版
 
-显示 CPU、内存、硬盘、温度、风扇和运行时长，支持小/中/大号桌面小组件。
+不需要手机开启 Tailscale，可以和小火箭一起使用。
+显示 CPU、内存、硬盘、温度、风扇、运行时长；支持小/中/大号。
 
 安装
-1. 下载 mac-mini-widget.js 并导入 iPhone Scriptable，命名“Mac mini 监控”。
-2. 开启 Tailscale，连接 Mac mini 所在专网。
-3. 桌面添加 Scriptable 中号组件，编辑组件并选择这个脚本。
-4. 在 Parameter（参数）填写自己的接口地址，格式：
-   https://100.x.x.x:8443/api/mac-mini
-   只能使用自己的 Tailscale IPv4 地址（100.64.0.0/10）。
-5. 点击组件打开脚本重新取数，私有地址会通过本机 Scriptable 链接传入。
-   直接在 Scriptable 运行公开脚本没有参数时，会显示设置提示，也可能显示此前缓存。
+1. 下载 mac-mini-widget.js，导入 Scriptable，命名“Mac mini 监控”。
+2. 在 Scriptable 中运行一次。若自己的 iCloud Scriptable 文件夹中有
+   “Mac mini 监控配置.json”，会自动导入其中的专用只读密钥到本机钥匙串。
+   没有配置文件时，脚本会弹窗要求输入密钥。密钥由自己的服务管理员提供。
+3. 长按桌面添加 Scriptable 小组件，选择“Mac mini 监控”，推荐中号。
+4. 参数可留空。默认接口为 https://vpn-mini.6106730.xyz/api/mac-mini 。
+   自建接口可在 Parameter 填写自己的标准 HTTPS /api/mac-mini 地址。
+5. 点击组件会在 Scriptable 中重新取数，密钥不会放进链接中。
 
-此仓库只包含组件客户端，需要已有的 Mac 采集服务提供 JSON；不包含服务端安装器。
-手机上此前已配置固定地址的个人版可继续使用，无需替换成此公开参数版。
+个人配置
+Mac 上已配置的用户只需等待 iCloud 同步，再运行一次脚本。个人配置文件
+含凭据，只放自己的 iCloud，不要上传仓库、截图或发送给不相关的人。
+公开仓库不包含个人配置、专用密钥或真实硬件采样。
 
-接口约定
-GET /api/mac-mini 返回 schema_version=1 的 JSON，字段见 mac-mini-fixture.json。
-fixture 是合成测试数据，不能当成真实监控。
-服务端应每 20 秒更新 sampled_at（Unix 秒），数据超过 60 秒时返回 503。
-客户端每次重新取数，失败时明确显示离线和旧数据。桌面刷新由 iOS 控制，
-脚本申请的 5 分钟刷新并非时间保证。点击组件会打开 Scriptable 重新请求。
+连接与认证
+使用正常受信任的公网 HTTPS 证书，保持系统证书校验，拒绝重定向。
+请求通过 Authorization: Bearer 头传递只读密钥，不使用 URL 参数传递。
+无密钥和错误密钥均返回 401，正确密钥返回指标。服务响应禁止缓存。
+服务只支持固定指标读取，不能执行命令。此默认地址不是免费公共数据接口。
+Mac 需要保持开机联网，并运行采集器、鉴权网关与 Cloudflare Tunnel；
+手机和 Mac 的这个监控连接均不依赖 Tailscale。
+原来的 Tailscale 私有入口仍保留，供已有原生客户端使用。
 
-私有 HTTPS
-组件仅请求指定 Tailscale IPv4:8443，拒绝重定向。为兼容现有私有 CA，
-此请求放宽系统证书校验，服务身份和传输保护依赖 Tailscale 的认证和加密。
-不要改成公网接口。没有上传证书、私钥、令牌、个人网络地址或真实硬件采样。
+服务端
+mac-mini-public-gateway.py 是标准库只读鉴权网关，监听 127.0.0.1:8323，
+从 127.0.0.1:8322/api/mac-mini 读取已有采集器数据。
+运行：python3 mac-mini-public-gateway.py --token-file /私有路径/token
+密钥文件应仅当前用户可读，并至少包含 32 个非空白字符。
+Cloudflare Tunnel 为此域名的 ^/api/mac-mini$ 路径转发到 http://127.0.0.1:8323。
+其余路径沿用原有服务。采集器 JSON 字段见合成文件 mac-mini-fixture.json。
+
+刷新
+后端每 20 秒采样。脚本申请 5 分钟后刷新，iOS 决定实际更新时间。
+不是秒级实时监视器，以底部采样时间为准。离线时明确显示旧数据。
+容量按 1024^3 字节换算，界面标签为 GB。
 
 验证
 node check-mac-mini.cjs
-测试覆盖三种尺寸的模拟执行，以及离线缓存、无缓存、过期和异常数据、缺失传感器。
-这不是 iPhone 真机视觉验证；真机排版、TLS 与后台刷新仍需设备确认。
-容量按 1024^3 换算，标签为 GB。
+模拟验证三种尺寸、离线缓存、过期数据、异常数据和缺失传感器。
+公网实际验证：正确密钥 200，无密钥 401，错误密钥 401，系统 TLS 校验通过。
+手机视觉排版和 WidgetKit 后台刷新仍需真机确认。

@@ -1,8 +1,9 @@
 // Variables used by Scriptable.
 // icon-color: deep-blue; icon-glyph: desktop;
-// Mac mini 私有监控。手机需连接同一 Tailscale 网络。
+// Mac mini HTTPS 监控。无需手机 Tailscale；使用专用只读密钥。
 // 服务器每 20 秒采样；桌面刷新时间由 iOS 决定。
-const ENDPOINT = (args.widgetParameter || (args.queryParameters || {}).endpoint || "").trim();
+const ENDPOINT = (args.widgetParameter || (args.queryParameters || {}).endpoint || "https://vpn-mini.6106730.xyz/api/mac-mini").trim();
+let authReady = false;
 const fm = FileManager.local();
 const cachePath = fm.joinPath(fm.libraryDirectory(), "mac-mini-monitor-v1.json");
 const palette = { white: "f4f7ff", muted: "91a0ba", blue: "60a5fa", green: "5ee0ae", amber: "fbbf24", red: "fb7185" };
@@ -20,15 +21,44 @@ function validate(d) {
   return d;
 }
 
+async function loadToken() {
+  const key = "mac-mini-monitor-token:" + ENDPOINT;
+  if (Keychain.contains(key)) return Keychain.get(key);
+  // 私人配置单独通过自己的 iCloud 同步，不在代码或 GitHub 中保存密钥。
+  try {
+    const ic = FileManager.iCloud();
+    const path = ic.joinPath(ic.documentsDirectory(), "Mac mini 监控配置.json");
+    if (ic.fileExists(path)) {
+      await ic.downloadFileFromiCloud(path);
+      const saved = JSON.parse(ic.readString(path));
+      if (saved.endpoint === ENDPOINT && typeof saved.token === "string" && saved.token.length >= 32) {
+        Keychain.set(key, saved.token); return saved.token;
+      }
+    }
+  } catch (_) {}
+  if (!config.runsInWidget) {
+    const alert = new Alert(); alert.title = "配置 Mac mini 监控";
+    alert.message = "输入此接口的专用只读密钥。密钥只存入本机钥匙串。";
+    alert.addSecureTextField("监控密钥", ""); alert.addAction("保存"); alert.addCancelAction("取消");
+    if (await alert.presentAlert() === 0) {
+      const token = alert.textFieldValue(0).trim();
+      if (token.length >= 32) { Keychain.set(key, token); return token; }
+    }
+  }
+  return "";
+}
+
 async function fetchSample() {
   try {
-    const match = /^https:\/\/(100\.\d{1,3}\.\d{1,3}\.\d{1,3}):8443\/api\/mac-mini$/.exec(ENDPOINT);
-    if (!match || match[1].split('.').some(x => Number(x) > 255) || Number(match[1].split('.')[1]) < 64 || Number(match[1].split('.')[1]) > 127) throw Error("请设置 Tailscale 私有接口地址");
+    if (!/^https:\/\/[a-zA-Z0-9.-]+(?::443)?\/api\/mac-mini$/.test(ENDPOINT)) throw Error("仅支持标准 HTTPS 监控接口");
+    const token = await loadToken();
+    if (!token) throw Error("请先运行脚本导入监控密钥");
+    authReady = true;
     const req = new Request(ENDPOINT);
     req.timeoutInterval = 8;
-    // 现有服务用私有 CA；仅接受 Tailscale IPv4 地址，拒绝所有重定向。
-    // 此请求跳过系统 CA 校验；身份与传输保护依赖已登录的 Tailscale 专网。
-    req.allowInsecureRequest = true;
+    req.headers = { Authorization: "Bearer " + token };
+    // 公网 HTTPS 使用系统证书校验，不允许不受信任证书或重定向。
+    req.allowInsecureRequest = false;
     req.onRedirect = () => null;
     const d = validate(await req.loadJSON());
     if (!req.response || req.response.statusCode !== 200) throw Error("接口暂不可用");
@@ -79,7 +109,7 @@ async function main() {
   text(head, offline ? "离线" : "已连接", 10, offline ? palette.amber : palette.green);
   if (!d) {
     w.addSpacer(); text(w, "暂时无法连接", 16, palette.white, true); w.addSpacer(5);
-    const hint = text(w, ENDPOINT ? "请开启 Tailscale 后点击重试" : "编辑组件，在参数中填写私有接口地址", 11, palette.muted); hint.lineLimit = 2;
+    const hint = text(w, authReady ? "请检查网络后点击重试" : "请先打开 Scriptable 导入监控密钥", 11, palette.muted); hint.lineLimit = 2;
     w.addSpacer();
   } else {
     const mem = ratio(d.memory_used_bytes, d.memory_total_bytes), disk = ratio(d.disk_used_bytes, d.disk_total_bytes);

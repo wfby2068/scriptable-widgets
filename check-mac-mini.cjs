@@ -15,14 +15,14 @@ async function run(family, payload, cached, fails = false) {
   });
   const storage = new Map(cached ? [['cache/mac-mini-monitor-v1.json', JSON.stringify(cached)]] : []);
   const sandbox = {
-    console, Date, args: {widgetParameter:'https://100.64.0.1:8443/api/mac-mini'}, config: {widgetFamily: family, runsInWidget: true},
+    console, Date, Keychain: {contains: () => true, get: () => 'synthetic-test-token-only', set() {}}, args: {widgetParameter:'https://vpn-mini.6106730.xyz/api/mac-mini'}, config: {widgetFamily: family, runsInWidget: true},
     Color: class {}, Size: class {}, Rect: class {}, LinearGradient: class {}, ListWidget: class { constructor() { return node(); } },
     DrawContext: class {setFillColor() {} fillRect() {} getImage() {return {};}},
     Font: {semiboldSystemFont() {}, systemFont() {}}, DateFormatter: class {string() {return '17:15';}},
     FileManager: {local: () => ({libraryDirectory: () => 'cache', joinPath: (a,b) => a+'/'+b,
       writeString: (p,s) => storage.set(p,s), readString: p => { if (!storage.has(p)) throw Error('no cache'); return storage.get(p); }})},
-    Request: class { constructor(url) { assert.equal(url, 'https://100.64.0.1:8443/api/mac-mini'); }
-      async loadJSON() { if (fails) throw Error('offline'); assert.equal(this.onRedirect(), null); this.response = {statusCode: 200}; return payload; } },
+    Request: class { constructor(url) { assert.equal(url, 'https://vpn-mini.6106730.xyz/api/mac-mini'); }
+      async loadJSON() { if (fails) throw Error('offline'); assert.equal(this.onRedirect(), null); assert.equal(this.allowInsecureRequest, false); assert.equal(this.headers.Authorization, "Bearer synthetic-test-token-only"); this.response = {statusCode: 200}; return payload; } },
     Script: {name: () => 'Mac mini 监控', setWidget() {rendered=true;}, complete() {done=true;}}
   };
   await vm.runInNewContext('(async()=>{' + source + '})()', sandbox);
