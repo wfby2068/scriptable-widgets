@@ -1,0 +1,15 @@
+{
+  "chip": "Example Apple Silicon",
+  "cpu_percent": 24.5,
+  "disk_free_bytes": 214748364800,
+  "disk_total_bytes": 493921239040,
+  "disk_used_bytes": 279172874240,
+  "fan_rpm": 1200,
+  "memory_total_bytes": 25769803776,
+  "memory_used_bytes": 17179869184,
+  "sampled_at": 1,
+  "schema_version": 1,
+  "temperature_c": 55,
+  "thermal_state": "nominal",
+  "uptime_seconds": 90000
+}

@@ -1,0 +1,41 @@
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const source = fs.readFileSync(__dirname + '/mac-mini-widget.js', 'utf8');
+const sample = JSON.parse(fs.readFileSync(__dirname + '/mac-mini-fixture.json', 'utf8'));
+sample.sampled_at = Date.now()/1000;
+
+async function run(family, payload, cached, fails = false) {
+  const strings = [];
+  let rendered = false, done = false;
+  const node = () => ({
+    addStack: node, addSpacer() {}, setPadding() {}, centerAlignContent() {}, bottomAlignContent() {}, layoutHorizontally() {}, layoutVertically() {},
+    addText(s) { strings.push(s); return {}; }, addImage() { return {}; },
+    async presentSmall() {}, async presentMedium() {}, async presentLarge() {}
+  });
+  const storage = new Map(cached ? [['cache/mac-mini-monitor-v1.json', JSON.stringify(cached)]] : []);
+  const sandbox = {
+    console, Date, args: {widgetParameter:'https://100.64.0.1:8443/api/mac-mini'}, config: {widgetFamily: family, runsInWidget: true},
+    Color: class {}, Size: class {}, Rect: class {}, LinearGradient: class {}, ListWidget: class { constructor() { return node(); } },
+    DrawContext: class {setFillColor() {} fillRect() {} getImage() {return {};}},
+    Font: {semiboldSystemFont() {}, systemFont() {}}, DateFormatter: class {string() {return '17:15';}},
+    FileManager: {local: () => ({libraryDirectory: () => 'cache', joinPath: (a,b) => a+'/'+b,
+      writeString: (p,s) => storage.set(p,s), readString: p => { if (!storage.has(p)) throw Error('no cache'); return storage.get(p); }})},
+    Request: class { constructor(url) { assert.equal(url, 'https://100.64.0.1:8443/api/mac-mini'); }
+      async loadJSON() { if (fails) throw Error('offline'); assert.equal(this.onRedirect(), null); this.response = {statusCode: 200}; return payload; } },
+    Script: {name: () => 'Mac mini 监控', setWidget() {rendered=true;}, complete() {done=true;}}
+  };
+  await vm.runInNewContext('(async()=>{' + source + '})()', sandbox);
+  assert(rendered && done); return strings.join(' ');
+}
+(async () => {
+  for (const family of ['small','medium','large']) {
+    const result = await run(family, sample); assert(result.includes('已连接')); assert(!result.includes('NaN')); assert(result.includes('CPU'));
+    assert((await run(family,null,sample,true)).includes('旧数据'));
+    assert((await run(family,null,null,true)).includes('暂时无法连接'));
+    assert((await run(family,{...sample,sampled_at: Date.now()/1000-3600})).includes('暂时无法连接'));
+    assert((await run(family,{...sample,memory_total_bytes:0})).includes('暂时无法连接'));
+    const missing = await run(family,{...sample,cpu_percent:null,temperature_c:null,fan_rpm:null}); assert(missing.includes('—'));
+  }
+  console.log('Passed: 3 sizes × live/offline/cache/stale/invalid/missing-sensor cases (mock Scriptable runtime; not iPhone layout verification).');
+})().catch(e => {console.error(e);process.exit(1);});

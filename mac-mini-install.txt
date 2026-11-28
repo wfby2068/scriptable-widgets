@@ -1,0 +1,34 @@
+Mac mini 硬件监控 · Scriptable
+
+显示 CPU、内存、硬盘、温度、风扇和运行时长，支持小/中/大号桌面小组件。
+
+安装
+1. 下载 mac-mini-widget.js 并导入 iPhone Scriptable，命名“Mac mini 监控”。
+2. 开启 Tailscale，连接 Mac mini 所在专网。
+3. 桌面添加 Scriptable 中号组件，编辑组件并选择这个脚本。
+4. 在 Parameter（参数）填写自己的接口地址，格式：
+   https://100.x.x.x:8443/api/mac-mini
+   只能使用自己的 Tailscale IPv4 地址（100.64.0.0/10）。
+5. 点击组件打开脚本重新取数，私有地址会通过本机 Scriptable 链接传入。
+   直接在 Scriptable 运行公开脚本没有参数时，会显示设置提示，也可能显示此前缓存。
+
+此仓库只包含组件客户端，需要已有的 Mac 采集服务提供 JSON；不包含服务端安装器。
+手机上此前已配置固定地址的个人版可继续使用，无需替换成此公开参数版。
+
+接口约定
+GET /api/mac-mini 返回 schema_version=1 的 JSON，字段见 mac-mini-fixture.json。
+fixture 是合成测试数据，不能当成真实监控。
+服务端应每 20 秒更新 sampled_at（Unix 秒），数据超过 60 秒时返回 503。
+客户端每次重新取数，失败时明确显示离线和旧数据。桌面刷新由 iOS 控制，
+脚本申请的 5 分钟刷新并非时间保证。点击组件会打开 Scriptable 重新请求。
+
+私有 HTTPS
+组件仅请求指定 Tailscale IPv4:8443，拒绝重定向。为兼容现有私有 CA，
+此请求放宽系统证书校验，服务身份和传输保护依赖 Tailscale 的认证和加密。
+不要改成公网接口。没有上传证书、私钥、令牌、个人网络地址或真实硬件采样。
+
+验证
+node check-mac-mini.cjs
+测试覆盖三种尺寸的模拟执行，以及离线缓存、无缓存、过期和异常数据、缺失传感器。
+这不是 iPhone 真机视觉验证；真机排版、TLS 与后台刷新仍需设备确认。
+容量按 1024^3 换算，标签为 GB。
